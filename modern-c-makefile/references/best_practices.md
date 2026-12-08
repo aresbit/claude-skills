@@ -59,9 +59,14 @@ else
     CXXFLAGS += -O2
 endif
 
-# Automatic file discovery
-C_SRCS := $(wildcard $(SRC_DIR)/*.c) $(wildcard $(LIB_DIR)/**/*.c)
-CXX_SRCS := $(wildcard $(SRC_DIR)/*.cpp) $(wildcard $(LIB_DIR)/**/*.cpp)
+# Automatic file discovery.
+# GNU make's $(wildcard) does NOT expand `**` (it behaves like one `*`), so
+# `$(LIB_DIR)/**/*.c` silently misses files in nested subdirectories.
+# Use a recursive helper instead (empty/missing dir -> empty result).
+rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
+
+C_SRCS := $(wildcard $(SRC_DIR)/*.c) $(call rwildcard,$(LIB_DIR),*.c)
+CXX_SRCS := $(wildcard $(SRC_DIR)/*.cpp) $(call rwildcard,$(LIB_DIR),*.cpp)
 OBJS := $(patsubst %.c,%.o,$(C_SRCS)) $(patsubst %.cpp,%.o,$(CXX_SRCS))
 ```
 

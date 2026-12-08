@@ -15,8 +15,12 @@ LIB_DIR := lib
 TESTS_DIR := tests
 BIN_DIR := bin
 
-# Generate paths for all object files
-OBJS := $(patsubst %.c,%.o, $(wildcard $(SRC_DIR)/*.c) $(wildcard $(LIB_DIR)/**/*.c))
+# Generate paths for all object files.
+# NOTE: upstream gnaro uses $(wildcard $(LIB_DIR)/**/*.c), but GNU make does
+# not expand `**` (it behaves like one `*`), so nested lib/ sources are silently
+# dropped. Corrected here with a recursive helper.
+rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
+OBJS := $(patsubst %.c,%.o, $(wildcard $(SRC_DIR)/*.c) $(call rwildcard,$(LIB_DIR),*.c))
 
 # Compiler settings
 CC := clang-18
@@ -118,7 +122,7 @@ bear:
 
 ### 2. Automatic File Discovery
 - Uses `wildcard` and `patsubst` to automatically find all `.c` files
-- Supports nested directories with `**/*.c` pattern
+- Nested directories require a recursive wildcard helper: GNU make does **not** expand `**` (`lib/**/*.c` behaves like `lib/*/*.c`), so the naive pattern drops files directly under `lib/` and deeper than one level
 - Eliminates manual file listing maintenance
 
 ### 3. Comprehensive Development Workflow

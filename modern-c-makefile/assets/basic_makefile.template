@@ -48,9 +48,13 @@ else
     endif
 endif
 
-# Automatic file discovery
-C_SOURCES := $(wildcard $(SRC_DIR)/*.c) $(wildcard $(LIB_DIR)/**/*.c)
-CXX_SOURCES := $(wildcard $(SRC_DIR)/*.cpp) $(wildcard $(LIB_DIR)/**/*.cpp)
+# Automatic file discovery.
+# GNU make's $(wildcard) does NOT expand `**` (it behaves like one `*`), so
+# recurse explicitly with this helper — otherwise nested lib/ sources are missed.
+rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
+
+C_SOURCES := $(wildcard $(SRC_DIR)/*.c) $(call rwildcard,$(LIB_DIR),*.c)
+CXX_SOURCES := $(wildcard $(SRC_DIR)/*.cpp) $(call rwildcard,$(LIB_DIR),*.cpp)
 OBJECTS := $(patsubst %.c,$(BUILD_DIR)/%.o,$(C_SOURCES)) \
            $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(CXX_SOURCES))
 

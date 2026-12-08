@@ -14,7 +14,7 @@ This skill provides guidance and templates for creating clean, maintainable Make
 Understand these key Makefile concepts before implementing:
 
 - **Variables**: Centralize project settings like compiler flags, directories, and tool paths
-- **Wildcards**: Use patterns like `*.c` and `**/*.c` to automatically find source files
+- **Wildcards**: `$(wildcard *.c)` matches a single directory. GNU make does **not** expand `**` (it behaves like one `*`), so recurse with a helper — see Automatic Object File Generation below
 - **Automatic Variables**: Leverage `$@` (target), `$<` (first dependency), `$*` (stem), `$(@D)` (target directory)
 - **Phony Targets**: Declare `.PHONY` targets for actions like `clean`, `format`, `lint` that don't produce files
 - **Conditionals**: Use `ifeq`/`else`/`endif` for debug/release builds or platform-specific configurations
@@ -38,7 +38,13 @@ BIN_DIR := bin
 
 ### Automatic Object File Generation
 ```makefile
-OBJS := $(patsubst %.c,%.o, $(wildcard $(SRC_DIR)/*.c) $(wildcard $(LIB_DIR)/**/*.c))
+# GNU make's $(wildcard) does NOT expand `**`: `lib/**/*.c` behaves like
+# `lib/*/*.c`, silently skipping files directly under lib/ and nested deeper.
+# This recursive helper walks every subdirectory (empty dir -> empty result).
+rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
+
+SRC_FILES := $(wildcard $(SRC_DIR)/*.c) $(call rwildcard,$(LIB_DIR),*.c)
+OBJS := $(patsubst %.c,%.o,$(SRC_FILES))
 ```
 
 ### Compiler and Tool Configuration
